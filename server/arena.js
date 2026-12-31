@@ -1,6 +1,6 @@
 // Matchmaking and live matches. Everything that decides a result (answers,
 // timer, attempts) happens here; browsers only send answers and draw state.
-import { pickSet, parseAnswer, sameAnswer, showAnswer } from '../shared/problems.js';
+import { pickSet, parseAnswer, sameAnswer, showAnswer } from './problems.js';
 import { settle } from './rating.js';
 
 const DEFAULTS = {
@@ -10,12 +10,12 @@ const DEFAULTS = {
   attempts: 3, // wrong answers allowed per problem
   windowStart: 100, // rating gap accepted at first
   windowPerSecond: 15, // and how fast it widens while waiting
-  makeSet: (rating) => pickSet(rating, 3 + Math.floor(Math.random() * 3)),
   secondsFor: (p) => 45 + p.rating / 15,
 };
 
 export function createArena(db, options = {}) {
-  const cfg = { ...DEFAULTS, ...options };
+  const makeSet = (rating, playerIds) => pickSet(rating, 3 + Math.floor(Math.random() * 3), db.problemSources(playerIds));
+  const cfg = { ...DEFAULTS, makeSet, ...options };
   const sockets = new Map(); // user id -> socket
   const queue = new Map(); // user id -> { player, since }
   const matches = new Map(); // user id -> match
@@ -42,7 +42,8 @@ export function createArena(db, options = {}) {
   }
 
   function startMatch(a, b) {
-    const set = cfg.makeSet((a.rating + b.rating) / 2);
+    const set = cfg.makeSet((a.rating + b.rating) / 2, [a.id, b.id]);
+    db.markSeen([a.id, b.id], set);
     const side = (player, opponentId) => ({ player, opponentId, problems: set.map(() => ({ solvedAt: 0, wrong: 0 })), dropTimer: null });
     const match = { set, sides: new Map([[a.id, side(a, b.id)], [b.id, side(b, a.id)]]), startsAt: Date.now() + cfg.countdownMs, startedAt: 0, over: false };
     match.timer = setTimeout(() => {

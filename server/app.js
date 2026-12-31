@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { WebSocketServer } from 'ws';
 import { openDb } from './db.js';
 import { createArena } from './arena.js';
+import { createSolo } from './solo.js';
 
 const root = new URL('../', import.meta.url);
 const FILES = {
@@ -10,7 +11,7 @@ const FILES = {
   '/app.js': ['public/app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['public/style.css', 'text/css; charset=utf-8'],
   '/icon.svg': ['public/icon.svg', 'image/svg+xml'],
-  '/problems.js': ['shared/problems.js', 'text/javascript; charset=utf-8'],
+  '/topics.js': ['shared/topics.js', 'text/javascript; charset=utf-8'],
   '/fonts/oxanium.woff2': ['public/fonts/oxanium.woff2', 'font/woff2'],
 };
 const HEADERS = {
@@ -35,6 +36,7 @@ async function readJson(req) {
 export function createApp({ dbFile, arena: arenaOptions }) {
   const db = openDb(dbFile);
   const arena = createArena(db, arenaOptions);
+  const solo = createSolo(db);
   const fails = new Map(); // lowercased username -> recent failed sign-in times
 
   function json(res, status, data, headers = {}) {
@@ -52,9 +54,15 @@ export function createApp({ dbFile, arena: arenaOptions }) {
       const id = db.sessionUser(cookie(req));
       return id ? json(res, 200, db.profile(id)) : json(res, 200, null);
     }
-    if (!['POST /api/register', 'POST /api/signin', 'POST /api/signout'].includes(route)) return json(res, 404, { error: 'Not found.' });
+    if (!['POST /api/register', 'POST /api/signin', 'POST /api/signout', 'POST /api/solo/next', 'POST /api/solo/check'].includes(route)) return json(res, 404, { error: 'Not found.' });
     const body = await readJson(req);
     if (!body) return json(res, 400, { error: 'That request could not be read.' });
+
+    if (route === 'POST /api/solo/next') return json(res, 200, solo.next(db.sessionUser(cookie(req)), body));
+    if (route === 'POST /api/solo/check') {
+      const result = solo.check(body);
+      return result ? json(res, 200, result) : json(res, 410, { error: 'That problem has expired. Here is a new one.' });
+    }
 
     if (route === 'POST /api/signout') {
       const id = db.sessionUser(cookie(req));

@@ -1,8 +1,10 @@
-// Problem templates and answer checking. Used by the server for matches and
-// loaded directly by the browser for solo practice.
+// Problem templates, choosing problems and answer checking. This stays on the
+// server so browsers never hold the answers.
 //
 // Every template has a rating on the same scale as players, and make() returns
-// { text, answer: [numerator, denominator], solution }.
+// { text, answer, solution }. An answer is [numerator, denominator], with a
+// third number k when it is a multiple of √k.
+import { TOPICS } from '../shared/topics.js';
 
 const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = (list) => list[r(0, list.length - 1)];
@@ -21,7 +23,10 @@ function frac(n, d = 1) {
   const g = gcd(n, d) || 1;
   return [n / g, d / g];
 }
-export const showAnswer = ([n, d]) => (d === 1 ? neg(n) : `${neg(n)}/${d}`);
+export function showAnswer([n, d, k]) {
+  const top = k ? `${neg(n).replace(/^(−?)1$/, '$1')}√${k}` : neg(n);
+  return d === 1 ? top : `${top}/${d}`;
+}
 const show = (n, d) => showAnswer(frac(n, d));
 
 // Keep generating until the numbers satisfy a condition.
@@ -33,8 +38,7 @@ function until(make, ok) {
 }
 
 const TRIPLES = [[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25]];
-const PA = 'Pre-algebra', AL = 'Algebra', GE = 'Geometry', NT = 'Number theory', CP = 'Counting & probability';
-export const TOPICS = [PA, AL, GE, NT, CP];
+const [PA, AL, GE, NT, CP] = TOPICS;
 
 const T = (id, topic, rating, make) => ({ id, topic, rating, make });
 
@@ -310,9 +314,9 @@ export const TEMPLATES = [
 
 const build = (t) => ({ id: t.id, topic: t.topic, rating: t.rating, ...t.make() });
 
-/** One problem near a target rating, optionally from one topic, avoiding recent templates. */
-export function pickProblem({ target, topic, avoid = [], spread = 200 }) {
-  let pool = TEMPLATES.filter((t) => !topic || t.topic === topic);
+/** One problem near a target rating, optionally from one topic, avoiding recent kinds. `bank` adds sources from imported sets. */
+export function pickProblem({ target, topic, avoid = [], spread = 200, bank = [] }) {
+  let pool = [...TEMPLATES, ...bank].filter((t) => !topic || t.topic === topic);
   const fresh = pool.filter((t) => !avoid.includes(t.id));
   if (fresh.length) pool = fresh;
   let near = pool.filter((t) => Math.abs(t.rating - target) <= spread);
@@ -322,27 +326,38 @@ export function pickProblem({ target, topic, avoid = [], spread = 200 }) {
   return build(pick(near));
 }
 
-/** A match set: different templates, easiest first, at most two per topic. */
-export function pickSet(target, count) {
+/** A match set: different kinds of problem, easiest first, at most two per topic. */
+export function pickSet(target, count, bank = []) {
   const set = [];
   for (let i = 0; i < count; i++) {
     const step = count > 1 ? (i / (count - 1) - 0.5) * 300 : 0;
     const full = TOPICS.filter((topic) => set.filter((p) => p.topic === topic).length >= 2);
-    const avoid = TEMPLATES.filter((t) => full.includes(t.topic) || set.some((p) => p.id === t.id)).map((t) => t.id);
-    set.push(pickProblem({ target: target + step, avoid }));
+    const avoid = [...TEMPLATES, ...bank].filter((t) => full.includes(t.topic) || set.some((p) => p.id === t.id)).map((t) => t.id);
+    set.push(pickProblem({ target: target + step, avoid, bank }));
   }
   return set.sort((a, b) => a.rating - b.rating);
 }
 
-/** Reads "7", "-3/4", "1,200", "0.75", "$40", "x = 5". Returns [n, d], or null if unreadable. */
+// n√k/d in lowest terms, with square factors taken out of the root.
+function surd(n, k, d) {
+  for (let i = Math.floor(Math.sqrt(k)); i > 1; i--) if (k % (i * i) === 0) { n *= i; k /= i * i; break; }
+  const [a, b] = frac(n, d);
+  return k === 1 || !a ? [a, b] : [a, b, k];
+}
+
+/** Reads "7", "-3/4", "1,200", "0.75", "$40", "x = 5", "2√5", "2sqrt(5)/3". Returns an answer, or null if unreadable. */
 export function parseAnswer(input) {
   const s = String(input).slice(0, 60).replace(/[−–]/g, '-').replace(/^\s*[a-z]\s*=/i, '').replace(/[\s,$°%]/g, '');
   const m = /^(-?)(\d{1,9}(?:\.\d{0,6})?|\.\d{1,6})(?:\/(\d{1,9}))?$/.exec(s);
-  if (!m) return null;
+  if (!m) {
+    const root = /^(-?)(\d{0,6})[*×·]?(?:√|sqrt)(?:(\d{1,6})|\((\d{1,6})\))(?:\/(\d{1,6}))?$/i.exec(s);
+    const k = root && Number(root[3] ?? root[4]), d = root && Number(root[5] ?? 1);
+    return k && d ? surd(Number(root[2] || 1) * (root[1] ? -1 : 1), k, d) : null;
+  }
   const decimals = (m[2].split('.')[1] || '').length;
   if (m[3] !== undefined && (decimals || Number(m[3]) === 0)) return null;
   const n = Number(m[2].replace('.', '')) * (m[1] ? -1 : 1);
   return frac(n, m[3] ? Number(m[3]) : 10 ** decimals);
 }
 
-export const sameAnswer = (a, b) => a[0] === b[0] && a[1] === b[1];
+export const sameAnswer = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
