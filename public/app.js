@@ -1,4 +1,4 @@
-import { TOPICS, pickProblem, parseAnswer, sameAnswer, showAnswer } from '/problems.js';
+import { TOPICS } from '/topics.js';
 
 const $top = document.getElementById('top'), $main = document.getElementById('main'), $toasts = document.getElementById('toasts');
 let me = null; // profile, or null when signed out
@@ -38,7 +38,7 @@ async function api(path, body) {
   try {
     const res = await fetch(`/api/${path}`, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const data = await res.json();
-    return res.ok ? { data } : { error: data.error, field: data.field };
+    return res.ok ? { data } : { error: data.error, field: data.field, status: res.status };
   } catch {
     return { error: 'Could not reach soLVLadder. Check your connection and try again.' };
   }
@@ -341,7 +341,7 @@ function answerForm(submit, draft = '', onDraft = () => {}) {
   const input = h('input', { id: 'answer', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', maxlength: 40, value: draft, 'aria-describedby': 'answer-hint', oninput: () => onDraft(input.value) });
   return h('form.answer', { onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) submit(input.value); else input.focus(); } },
     h('label', { for: 'answer' }, 'Your answer'), input, h('button', { type: 'submit' }, 'Check'),
-    h('span.hint', { id: 'answer-hint' }, 'Enter a number, decimal or fraction, like 12, 0.5 or 3/4.'));
+    h('span.hint', { id: 'answer-hint' }, 'Give an exact answer, like 12, 0.5, 3/4 or 2sqrt(5) for 2√5.'));
 }
 
 function answered({ index, result, wrong }) {
@@ -410,18 +410,18 @@ setInterval(tick, 250);
 
 const LEVELS = [['400', 'Easy'], ['750', 'Medium'], ['1100', 'Hard'], ['1500', 'Expert']];
 
-function nextSolo() {
+async function nextSolo() {
   const target = solo.level === 'mine' ? me?.rating ?? 500 : Number(solo.level);
-  solo.problem = pickProblem({ target, topic: solo.topic || undefined, avoid: solo.recent });
-  solo.recent = [solo.problem.id, ...solo.recent].slice(0, 4);
-  solo.missed = false;
+  const { data, error } = await api('solo/next', { target, topic: solo.topic, avoid: solo.recent });
+  if (error) return { error };
+  solo.recent = [data.id, ...solo.recent].slice(0, 4);
+  return { data };
 }
 
 function renderSolo() {
   if (!solo.level || (solo.level === 'mine' && !me)) solo.level = me ? 'mine' : '400';
-  if (!solo.problem) nextSolo();
   const select = (id, label, options, value) => h('.field', null, h('label', { for: id }, label),
-    h('select', { id, value, onchange: (e) => { solo[id] = e.target.value; nextSolo(); draw(); } },
+    h('select', { id, value, onchange: (e) => { solo[id] = e.target.value; load(); } },
       options.map(([v, text]) => h('option', { value: v, selected: v === value }, text))));
   const tally = h('p.tally.num', { role: 'status' }), area = h('section.problem');
   screen(h('.wrap.solo', null, h('h1', null, 'Solo mode'),
@@ -430,32 +430,53 @@ function renderSolo() {
       select('level', 'Level', [...(me ? [['mine', `My rating (${me.rating})`]] : []), ...LEVELS], solo.level), tally),
     area));
 
+  let latest = 0; // ignores a slow reply once a newer problem was asked for
+  async function load() {
+    const mine = ++latest;
+    solo.problem = null;
+    const { data, error } = await nextSolo();
+    if (mine !== latest || !area.isConnected) return;
+    if (error) return area.replaceChildren(h('.feedback', { role: 'status' }, h('strong', null, error)), h('button', { onclick: load }, 'Try again'));
+    solo.problem = data;
+    draw();
+  }
+
   function draw() {
     const p = solo.problem;
     const updateTally = () => { tally.textContent = `${solo.solved} solved of ${solo.tried}`; };
     updateTally();
     const feedback = h('.feedback', { role: 'status' });
-    const finish = (solved) => {
+    let busy = false;
+    async function check(body) {
+      if (busy) return;
+      busy = true;
+      const { data, error, status } = await api('solo/check', { token: p.token, ...body });
+      busy = false;
+      if (solo.problem !== p) return; // moved on while waiting
+      if (status === 410) { toast(error); return load(); }
+      if (error) return feedback.replaceChildren(h('strong', null, error));
+      if (data.result === 'wrong' || data.result === 'unreadable') {
+        const read = data.result === 'wrong';
+        feedback.replaceChildren(h('strong', null, read ? 'Not quite' : 'That is not a number soLVLadder can read'), read ? 'Try again, or show the solution.' : 'Try a number like 12, 0.5, 3/4 or 2sqrt(5).');
+        return form.querySelector('input').select();
+      }
+      const solved = data.result === 'correct';
       solo.tried++;
       if (solved) solo.solved++;
       solo.problem = null;
       updateTally();
       form.remove();
-      actions.replaceChildren(h('button', { onclick: () => { nextSolo(); draw(); } }, 'Next problem'));
-      feedback.replaceChildren(h('strong', null, solved ? 'Correct!' : `The answer is ${showAnswer(p.answer)}`), p.solution);
+      actions.replaceChildren(h('button', { onclick: load }, 'Next problem'));
+      feedback.replaceChildren(h('strong', null, solved ? 'Correct!' : `The answer is ${data.answer}`), data.solution);
       actions.firstChild.focus();
-    };
-    const form = answerForm((value) => {
-      const parsed = parseAnswer(value);
-      if (parsed && sameAnswer(parsed, p.answer)) return finish(true);
-      feedback.replaceChildren(h('strong', null, parsed ? 'Not quite' : 'That is not a number soLVLadder can read'), parsed ? 'Try again, or show the solution.' : 'Try a number like 12, 0.5 or 3/4.');
-      form.querySelector('input').select();
-    });
-    const actions = h('.row', null, h('button.plain', { onclick: () => finish(false) }, 'Show the solution'));
+    }
+    const form = answerForm((value) => check({ value }));
+    const actions = h('.row', null, h('button.plain', { onclick: () => check({ giveUp: true }) }, 'Show the solution'));
     area.replaceChildren(h('p.meta', null, `${p.topic}, rated ${p.rating}`), h('p.text', null, p.text), form, feedback, actions);
     if (matchMedia('(pointer: fine)').matches) form.querySelector('input').focus();
   }
-  draw();
+  if (solo.problem) draw();
+  else load();
 }
 
 /* ---------- Routing ---------- */

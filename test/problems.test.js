@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TEMPLATES, TOPICS, pickSet, pickProblem, parseAnswer, sameAnswer, showAnswer } from '../shared/problems.js';
+import { TOPICS } from '../shared/topics.js';
+import { TEMPLATES, pickSet, pickProblem, parseAnswer, sameAnswer, showAnswer } from '../server/problems.js';
 
 // Each solver works out the answer from the wording alone, by a different
 // route from the template wherever possible (mostly brute force).
@@ -103,5 +104,6 @@ test('answers are read exactly', () => {
   const same = (a, b) => assert.deepEqual(parseAnswer(a), b, a);
   same('7', [7, 1]); same(' 1,200 ', [1200, 1]); same('6/8', [3, 4]); same('0.75', [3, 4]); same('.5', [1, 2]);
   same('−3', [-3, 1]); same('-6/4', [-3, 2]); same('$40', [40, 1]); same('x = 5', [5, 1]); same('72.50', [145, 2]); same('0', [0, 1]);
-  for (const bad of ['', 'abc', '1/0', '1/2/3', '--2', '1.2/3', '.', null, {}, '9'.repeat(50)]) assert.equal(parseAnswer(bad), null, String(bad));
+  same('√21', [1, 1, 21]); same('2√5', [2, 1, 5]); same('2 sqrt(5)', [2, 1, 5]); same('-sqrt20', [-2, 1, 5]); same('4*SQRT(3)/6', [2, 3, 3]); same('√16', [4, 1]);
+  for (const bad of ['', 'abc', '1/0', '1/2/3', '--2', '1.2/3', '.', null, {}, 'sqrt', '√0', '2√(5', '√5/0', '9'.repeat(50)]) assert.equal(parseAnswer(bad), null, String(bad));
 });
