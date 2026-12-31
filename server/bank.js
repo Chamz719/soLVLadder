@@ -81,6 +81,7 @@ export function toSources(rows) {
   }
   return [...groups].map(([id, list]) => ({
     id,
+    kind: list[0].type, // a type named after a template never meets that template in a match
     topic: list[0].topic,
     rating: Math.round(list.reduce((sum, p) => sum + p.rating, 0) / list.length),
     make() {

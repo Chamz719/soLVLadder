@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
-import { START_RATING, START_RD, currentRd } from './rating.js';
+import { START_RD, currentRd } from './rating.js';
 import { toSources } from './bank.js';
 
 const scryptAsync = promisify(scrypt);
@@ -106,8 +106,8 @@ export function openDb(file) {
 
   return {
     /** Returns the new user id, or null if the name is taken. */
-    async createUser(username, password) {
-      const { changes, lastInsertRowid } = q.insert.run(username, await hashPassword(password), START_RATING, START_RD, Date.now());
+    async createUser(username, password, rating = 500) {
+      const { changes, lastInsertRowid } = q.insert.run(username, await hashPassword(password), rating, START_RD, Date.now());
       return changes ? Number(lastInsertRowid) : null;
     },
     /** Returns the user id, or null. Takes the same time whether or not the name exists. */

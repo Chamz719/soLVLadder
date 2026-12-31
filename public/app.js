@@ -1,4 +1,5 @@
 import { TOPICS } from '/topics.js';
+import { START_LEVELS } from '/levels.js';
 
 const $top = document.getElementById('top'), $main = document.getElementById('main'), $toasts = document.getElementById('toasts');
 let me = null; // profile, or null when signed out
@@ -147,10 +148,10 @@ async function signOut() {
   go('#/');
 }
 
-// The first screen shows the actual Elo expectation curve for a 500-rated player.
+// The first screen shows the actual Elo expectation curve.
 function curve() {
   const NS = 'http://www.w3.org/2000/svg';
-  const box = h('.curve', { role: 'img', 'aria-label': 'Curve of win chance against opponent rating. At an equal rating of 500 the chance is 50 percent.' });
+  const box = h('.curve', { role: 'img', 'aria-label': 'Curve of win chance against opponent rating. At an equal rating the chance is 50 percent.' });
   const draw = () => {
     const W = box.clientWidth, H = box.clientHeight;
     if (!W || !H) return;
@@ -172,7 +173,7 @@ function curve() {
     add('path', { class: 'line', d });
     add('line', { class: 'drop', x1: W / 2, x2: W / 2, y1: Y(.5), y2: H - 44 });
     add('circle', { cx: W / 2, cy: Y(.5), r: 10 });
-    add('text', { x: W / 2 + 22, y: Y(.5) - 14 }, 'You start at 500');
+    add('text', { x: W / 2 + 22, y: Y(.5) - 14 }, 'Equal rating: 50%');
     add('text', { x: 20, y: H - 20 }, 'Weaker opponent');
     add('text', { x: W - 20, y: H - 20, 'text-anchor': 'end' }, 'Stronger opponent');
     add('text', { x: 20, y: 32 }, 'Chance of winning');
@@ -211,7 +212,8 @@ function renderAuth(creating) {
       submit.disabled = false;
       if (message) {
         error.textContent = message;
-        const input = form.elements[bad || (creating ? 'username' : 'password')];
+        const found = form.elements[bad || (creating ? 'username' : 'password')];
+        const input = found instanceof RadioNodeList ? found[0] : found;
         if (bad) input.setAttribute('aria-invalid', 'true');
         return input.focus();
       }
@@ -225,6 +227,10 @@ function renderAuth(creating) {
   field('username', 'Username', 'text', 'username', creating && '3 to 16 letters, numbers or underscores. Other players will see it, so leave out your real name.'),
   field('password', 'Password', 'password', creating ? 'new-password' : 'current-password', creating && 'At least 8 characters. It cannot be recovered if you forget it.'),
   creating && field('confirm', 'Confirm password', 'password', 'new-password'),
+  creating && h('fieldset.levels', null, h('legend', null, 'Your math level'),
+    h('p.hint', null, 'This sets your starting rating. It moves up or down as you play.'),
+    START_LEVELS.map(({ id, label, rating }) => h('label.level', null,
+      h('input', { type: 'radio', name: 'level', value: id, required: true }), h('span', null, label), h('span.num.dim', null, String(rating))))),
   error, submit);
   screen(h('.narrow', null,
     h('h1', null, creating ? 'Create a new account' : 'Sign in'),

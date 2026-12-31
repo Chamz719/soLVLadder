@@ -17,7 +17,7 @@ Run the tests with `npm test`.
 
 ## How it works
 
-- **Accounts** use a username and password only. New accounts start at 500. There is no email, so a forgotten password cannot be reset.
+- **Accounts** use a username and password only. New players choose a level that sets their starting rating: middle school 500, 9–10th grade 800, or competitive math 1000. There is no email, so a forgotten password cannot be reset.
 - **Guests** can use solo mode. Online matches need an account.
 - **Matchmaking** starts with players within 100 points and widens the longer you wait.
 - **Matches** allow 3 wrong answers per problem. The match ends when someone solves everything, both players are finished, or time runs out. Most problems solved wins; if level, whoever got there first wins. If nobody solves anything it is a draw. A player who disconnects has 20 seconds to come back.
@@ -51,7 +51,8 @@ Spreadsheet programs can turn answers like `3/4` into dates, so format the answe
 
 | Path | What it does |
 | --- | --- |
-| `server/problems.js` | Problem templates, difficulty and answer checking |
+| `server/problems.js`, `server/identities.js` | Problem templates, choosing problems and answer checking |
+| `server/numbers.js` | Number helpers for the templates |
 | `server/bank.js`, `server/import.js` | Reading and importing problem sets |
 | `server/solo.js` | Solo practice |
 | `server/rating.js` | Rating math and its settings |
