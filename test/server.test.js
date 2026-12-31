@@ -15,7 +15,7 @@ async function boot(t, arena = {}) {
     return { status: res.status, data: await res.json(), cookie: res.headers.get('set-cookie')?.split(';')[0] };
   };
   const me = async (cookie) => (await fetch(`http://${host}/api/me`, { headers: { cookie } })).json();
-  const register = (username) => post('register', { username, password: 'password1', confirm: 'password1' });
+  const register = (username, level = 'middle') => post('register', { username, password: 'password1', confirm: 'password1', level });
   const live = (cookie, origin = `http://${host}`, extra = {}) => new Promise((resolve, reject) => {
     const ws = new WebSocket(`ws://${host}/live`, { headers: { cookie, origin, ...extra } });
     const log = [], waiters = [];
@@ -56,6 +56,17 @@ test('accounts: create, sign in, sign out, and refuse bad input', async (t) => {
   assert.equal((await post('signin', { username: 'nobody', password: 'password1' })).status, 401);
   await post('signout', {}, made.cookie);
   assert.equal(await me(made.cookie), null);
+});
+
+test('the level chosen at sign-up sets the starting rating', async (t) => {
+  const { register } = await boot(t);
+  for (const [level, rating] of [['middle', 500], ['grade9-10', 800], ['competitive', 1000]]) {
+    assert.equal((await register(`u${rating}`, level)).data.rating, rating);
+  }
+  for (const level of ['', null, 1500, 'expert']) {
+    const refused = await register('cheater', level);
+    assert.deepEqual([refused.status, refused.data.field], [400, 'level']);
+  }
 });
 
 test('repeated wrong passwords are blocked', async (t) => {

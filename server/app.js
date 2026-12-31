@@ -4,6 +4,7 @@ import { WebSocketServer } from 'ws';
 import { openDb } from './db.js';
 import { createArena } from './arena.js';
 import { createSolo } from './solo.js';
+import { START_LEVELS } from '../shared/levels.js';
 
 const root = new URL('../', import.meta.url);
 const FILES = {
@@ -11,6 +12,7 @@ const FILES = {
   '/app.js': ['public/app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['public/style.css', 'text/css; charset=utf-8'],
   '/icon.svg': ['public/icon.svg', 'image/svg+xml'],
+  '/levels.js': ['shared/levels.js', 'text/javascript; charset=utf-8'],
   '/topics.js': ['shared/topics.js', 'text/javascript; charset=utf-8'],
   '/fonts/oxanium.woff2': ['public/fonts/oxanium.woff2', 'font/woff2'],
 };
@@ -78,7 +80,10 @@ export function createApp({ dbFile, arena: arenaOptions }) {
       if (password.length < 8) return json(res, 400, { field: 'password', error: 'Use at least 8 characters.' });
       if (password.length > 200) return json(res, 400, { field: 'password', error: 'Use 200 characters or fewer.' });
       if (password !== body.confirm) return json(res, 400, { field: 'confirm', error: 'The passwords do not match.' });
-      const id = await db.createUser(username, password);
+      // Only the listed levels count, so nobody can pick their own number.
+      const level = START_LEVELS.find((l) => l.id === body.level);
+      if (!level) return json(res, 400, { field: 'level', error: 'Choose your math level.' });
+      const id = await db.createUser(username, password, level.rating);
       return id ? signIn(req, res, id) : json(res, 409, { field: 'username', error: 'That username is taken. Try another.' });
     }
 

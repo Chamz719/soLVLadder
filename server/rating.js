@@ -2,7 +2,6 @@
 // rating deviation (RD): how unsure we are of the rating. New or returning
 // players have a high RD and move quickly; regular players move slowly.
 
-export const START_RATING = 500;
 export const START_RD = 200;
 const MIN_RD = 50;
 const MIN_RATING = 100;
