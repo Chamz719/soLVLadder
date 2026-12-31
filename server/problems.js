@@ -5,42 +5,13 @@
 // { text, answer, solution }. An answer is [numerator, denominator], with a
 // third number k when it is a multiple of √k.
 import { TOPICS } from '../shared/topics.js';
+import { r, pick, gcd, lcm, fact, choose, sup, signed, neg, ordinal, show, showAnswer, frac, until, template as T } from './numbers.js';
+import { MEANS_AND_IDENTITIES } from './identities.js';
 
-const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-const pick = (list) => list[r(0, list.length - 1)];
-const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
-const lcm = (a, b) => (a / gcd(a, b)) * b;
-const fact = (n) => (n < 2 ? 1 : n * fact(n - 1));
-const choose = (n, k) => Math.round(fact(n) / (fact(k) * fact(n - k)));
-const SUP = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
-const sup = (n) => String(n).replace(/./g, (c) => SUP[c]);
-const signed = (n) => (n < 0 ? `− ${-n}` : `+ ${n}`);
-const neg = (n) => String(n).replace('-', '−');
-const ordinal = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
-
-function frac(n, d = 1) {
-  if (d < 0) [n, d] = [-n, -d];
-  const g = gcd(n, d) || 1;
-  return [n / g, d / g];
-}
-export function showAnswer([n, d, k]) {
-  const top = k ? `${neg(n).replace(/^(−?)1$/, '$1')}√${k}` : neg(n);
-  return d === 1 ? top : `${top}/${d}`;
-}
-const show = (n, d) => showAnswer(frac(n, d));
-
-// Keep generating until the numbers satisfy a condition.
-function until(make, ok) {
-  for (;;) {
-    const v = make();
-    if (ok(v)) return v;
-  }
-}
+export { showAnswer };
 
 const TRIPLES = [[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25]];
 const [PA, AL, GE, NT, CP] = TOPICS;
-
-const T = (id, topic, rating, make) => ({ id, topic, rating, make });
 
 export const TEMPLATES = [
   T('order-ops', PA, 300, () => {
@@ -54,7 +25,7 @@ export const TEMPLATES = [
       solution: `${p}% means ${p}/100, and ${p}/100 × ${n} = ${show(p * n, 100)}.` };
   }),
   T('add-fractions', PA, 500, () => {
-    const [b, d] = until(() => [r(2, 9), r(2, 9)], ([p, q]) => p !== q);
+    const [b, d] = until(() => [r(2, 12), r(2, 12)], ([p, q]) => p !== q && lcm(p, q) <= 24);
     const a = until(() => r(1, b - 1), (v) => gcd(v, b) === 1), c = until(() => r(1, d - 1), (v) => gcd(v, d) === 1);
     const m = lcm(b, d), n1 = a * m / b, n2 = c * m / d;
     return { text: `What is ${a}/${b} + ${c}/${d}?`, answer: frac(n1 + n2, m),
@@ -77,7 +48,7 @@ export const TEMPLATES = [
       answer: frac(P * (100 - a) * (100 - b), 10000), solution: `After the markdown it costs $${s}. ${100 - b}% of $${s} is $${f}.` };
   }),
   T('work-rate', PA, 950, () => {
-    const [a, b] = until(() => [r(2, 12), r(2, 12)], ([p, q]) => p < q);
+    const [a, b] = until(() => [r(2, 24), r(2, 24)], ([p, q]) => p < q && frac(p * q, p + q)[1] <= 5);
     return { text: `One pipe fills a tank in ${a} hours. Another fills it in ${b} hours. With both pipes open, how many hours does it take to fill the tank?`,
       answer: frac(a * b, a + b), solution: `Together they fill 1/${a} + 1/${b} = ${show(a + b, a * b)} of the tank each hour, so it takes ${show(a * b, a + b)} hours.` };
   }),
@@ -296,7 +267,8 @@ export const TEMPLATES = [
       solution: `${choose(n, k)} of the ${2 ** n} equally likely sequences have exactly ${k} heads, giving ${show(choose(n, k), 2 ** n)}.` };
   }),
   T('same-color', CP, 1250, () => {
-    const a = r(3, 7), b = r(2, 6), n = a + b, w = a * (a - 1) + b * (b - 1);
+    const [a, b] = until(() => [r(3, 9), r(2, 9)], ([p, q]) => frac(p * (p - 1) + q * (q - 1), (p + q) * (p + q - 1))[1] <= 21);
+    const n = a + b, w = a * (a - 1) + b * (b - 1);
     return { text: `A bag holds ${a} red and ${b} blue marbles. Two are drawn at random without replacement. What is the probability that they are the same color?`, answer: frac(w, n * (n - 1)),
       solution: `Red then red: ${a * (a - 1)}/${n * (n - 1)}. Blue then blue: ${b * (b - 1)}/${n * (n - 1)}. Together: ${show(w, n * (n - 1))}.` };
   }),
@@ -310,9 +282,10 @@ export const TEMPLATES = [
     return { text: `How many ways can ${n} identical candies be shared among ${k} children so that each child gets at least one?`, answer: frac(choose(n - 1, k - 1)),
       solution: `Line up the candies and place ${k - 1} dividers in the ${n - 1} gaps between them: "${n - 1} choose ${k - 1}" = ${choose(n - 1, k - 1)}.` };
   }),
+  ...MEANS_AND_IDENTITIES,
 ];
 
-const build = (t) => ({ id: t.id, topic: t.topic, rating: t.rating, ...t.make() });
+const build = (t) => ({ id: t.id, kind: t.kind, topic: t.topic, rating: t.rating, ...t.make() });
 
 /** One problem near a target rating, optionally from one topic, avoiding recent kinds. `bank` adds sources from imported sets. */
 export function pickProblem({ target, topic, avoid = [], spread = 200, bank = [] }) {
@@ -323,7 +296,9 @@ export function pickProblem({ target, topic, avoid = [], spread = 200, bank = []
   if (near.length < 3) {
     near = [...pool].sort((a, b) => Math.abs(a.rating - target) - Math.abs(b.rating - target)).slice(0, 3);
   }
-  return build(pick(near));
+  // Topic first, so a topic with many kinds of problem does not crowd out the rest.
+  const chosen = pick([...new Set(near.map((t) => t.topic))]);
+  return build(pick(near.filter((t) => t.topic === chosen)));
 }
 
 /** A match set: different kinds of problem, easiest first, at most two per topic. */
@@ -332,7 +307,7 @@ export function pickSet(target, count, bank = []) {
   for (let i = 0; i < count; i++) {
     const step = count > 1 ? (i / (count - 1) - 0.5) * 300 : 0;
     const full = TOPICS.filter((topic) => set.filter((p) => p.topic === topic).length >= 2);
-    const avoid = [...TEMPLATES, ...bank].filter((t) => full.includes(t.topic) || set.some((p) => p.id === t.id)).map((t) => t.id);
+    const avoid = [...TEMPLATES, ...bank].filter((t) => full.includes(t.topic) || set.some((p) => p.kind === t.kind)).map((t) => t.id);
     set.push(pickProblem({ target: target + step, avoid, bank }));
   }
   return set.sort((a, b) => a.rating - b.rating);

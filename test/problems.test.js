@@ -18,7 +18,37 @@ const paths = (a, b) => (a && b ? paths(a - 1, b) + paths(a, b - 1) : 1);
 const arrangements = (w) => { const seen = new Set(); (function go(p, rest) { if (!rest) seen.add(p); for (let i = 0; i < rest.length; i++) if (rest.indexOf(rest[i]) === i) go(p + rest[i], rest.slice(0, i) + rest.slice(i + 1)); })('', w); return seen.size; };
 const bisect = (f, lo, hi) => { for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (f(m) < 0) lo = m; else hi = m; } return lo; };
 
+// Turns "a³ + 1/b" into a function of two numbers.
+const formula = (s, u, v) => new Function(u, v, `return ${s.replace(/√(\d+)/g, 'Math.sqrt($1)').replace(/−/g, '-').replace(/×/g, '*')
+  .replace(/([\w)])([⁰¹²³⁴⁵⁶⁷⁸⁹])/g, (_, b, e) => `${b}**${SUPS.indexOf(e)}`).replace(/([abxy)\d])(?=[abxy(])/g, '$1*')}`);
+const conditions = (t) => { const [, given, goal] = t.match(/^If (.*), what is (.*)\?$/); return [given.split(' and '), goal]; };
+// Tries every pair of small whole numbers against the conditions as worded.
+const byPairs = (_, t) => {
+  const [given, goal] = conditions(t), [u, v] = /x/.test(t) ? 'xy' : 'ab';
+  const tests = given.map((c) => c.split(' = ')).map(([l, n]) => [formula(l, u, v), Number(n)]), want = formula(goal, u, v), found = new Set();
+  for (const p of range(1, 60)) for (const q of range(1, 60)) if (tests.every(([f, n]) => f(p, q) === n)) found.add(Number(want(p, q).toFixed(9)));
+  assert.equal(found.size, 1, t);
+  return [...found][0];
+};
+// Finds x > 1 numerically, then puts it into the goal.
+const byRoot = (_, t) => {
+  const [given, goal] = conditions(t), [l, n] = given.at(-1).split(' = '), f = formula(l, 'x'), k = formula(n)();
+  return formula(goal, 'x')(bisect((v) => f(v) - k, 1, 1000));
+};
+const evaluate = (_, t) => { const e = formula(t.match(/^Evaluate (.*) without/)[1])(); return e; };
+
 const SOLVE = {
+  'mean-parts': ([n, m, k, p, j]) => { assert.equal(k + j, n); return (n * m - k * p) / j; },
+  'mean-combined': ([a, p, b, q]) => (a * p + b * q) / (a + b),
+  'mean-change': ([n, m, wrong, right]) => (n * m - wrong + right) / n,
+  'mean-consecutive': ([n, m]) => { const start = find(-200, 200, (v) => v % 2 && range(0, n - 1).reduce((s, i) => s + v + 2 * i, 0) === n * m); return range(0, n - 2).reduce((s, i) => s + start + 2 * i, 0); },
+  'mean-count': ([m, x, to]) => find(1, 100, (n) => m * n + x === to * (n + 1)),
+  'mean-relation': ([n, m, k, p, d]) => find(1, 200, (v) => v + v - d + k * p === n * m),
+  'mean-overlap': ([n, m, k, p, j, q]) => { assert.equal(k + j, n + 1); return find(-500, 500, (v) => k * p + j * q - v === n * m); },
+  ...Object.fromEntries(['sum-squares', 'find-product', 'sum-cubes', 'diff-cubes', 'sum-fourths', 'square-of-sum', 'sum-product', 'sum-product-3', 'sum-reciprocals',
+    'sum-ratios', 'square-diff-squared', 'product-from-cubes', 'sum-high'].map((id) => [id, byPairs])),
+  ...Object.fromEntries(['recip-root', 'recip-root4', 'recip-cube', 'recip-fourth', 'recip-high'].map((id) => [id, byRoot])),
+  'square-diff': evaluate, 'centred-products': evaluate, 'square-ratio': evaluate,
   'order-ops': ([a, b, c, d]) => a + b * c - d,
   'percent-of': ([p, n]) => n * p / 100,
   'add-fractions': ([a, b, c, d]) => a / b + c / d,
@@ -88,6 +118,21 @@ test('every template gives the right answer, checked independently', () => {
       assert.ok(sameAnswer(parseAnswer(showAnswer(p.answer)), p.answer), `${t.id} answer can be typed`);
     }
   }
+});
+
+test('no template gives an awkward answer', () => {
+  // Coin flips and dice are out of a fixed number of outcomes, so their fractions are natural.
+  const most = { 'coin-heads': 64, 'dice-sum': 36 };
+  for (const t of TEMPLATES) for (let i = 0; i < 1000; i++) {
+    const { text, answer: [n, d, root] } = t.make();
+    assert.ok(d <= (most[t.id] ?? 24) && Math.abs(n) < 1e6 && !root, `${t.id}: ${text} → ${n}/${d}`);
+  }
+});
+
+test('one topic does not crowd out the others', () => {
+  const seen = {};
+  for (let i = 0; i < 2000; i++) { const { topic } = pickProblem({ target: 1000 }); seen[topic] = (seen[topic] || 0) + 1; }
+  for (const topic of TOPICS) assert.ok(seen[topic] > 280 && seen[topic] < 520, JSON.stringify(seen));
 });
 
 test('match sets have distinct problems near the target', () => {

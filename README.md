@@ -51,7 +51,8 @@ Spreadsheet programs can turn answers like `3/4` into dates, so format the answe
 
 | Path | What it does |
 | --- | --- |
-| `server/problems.js` | Problem templates, difficulty and answer checking |
+| `server/problems.js`, `server/identities.js` | Problem templates, choosing problems and answer checking |
+| `server/numbers.js` | Number helpers for the templates |
 | `server/bank.js`, `server/import.js` | Reading and importing problem sets |
 | `server/solo.js` | Solo practice |
 | `server/rating.js` | Rating math and its settings |
