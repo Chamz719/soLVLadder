@@ -384,7 +384,7 @@ function renderOver() {
   screen(
     h('section.result', null, h('.wrap', null,
       h('div', null, h('h1', { tabindex: -1 }, won ? `You beat ${o.opponent}` : o.score ? `You drew with ${o.opponent}` : `${o.opponent} won`), h('p', null, why)),
-      h('div', null, h('.delta', { 'aria-label': `Rating change ${o.delta}` }, change(o.delta)),
+      h('div', null, h(o.delta > 0 ? '.delta.up' : '.delta', { 'aria-label': `Rating change ${o.delta}` }, change(o.delta)),
         h('p', null, `Elo ${o.before} to ${o.rating}`), h('p', null, `Match ${change(o.matchPart)}, problems ${change(o.problemPart)}`)))),
     h('.wrap', null,
       h('.actions', null, h('button', { onclick: findMatch }, 'Find another match'), h('a.btn.ghost', { href: '#/home' }, 'Back to profile')),
