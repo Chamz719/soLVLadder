@@ -68,8 +68,7 @@ input::placeholder { color: var(--dim); }
 .error:empty { display: none; }
 
 /* Profile */
-.profile { background: var(--blue); color: var(--navy); }
-.profile .wrap { display: flex; flex-wrap: wrap; align-items: end; gap: 24px 64px; padding-block: 36px 40px; }
+.profile .wrap { display: flex; flex-wrap: wrap; align-items: end; gap: 24px 64px; padding-block: 28px 12px; }
 .profile .elo { font: 700 clamp(5rem, 17vw, 10.5rem)/.8 var(--display); font-variant-numeric: tabular-nums; margin-top: 12px; }
 .profile dl { display: flex; flex-wrap: wrap; gap: 20px 56px; margin: 0; }
 .profile dt { font-size: 1rem; }
@@ -125,9 +124,7 @@ input::placeholder { color: var(--dim); }
 .feedback strong { display: block; font: 700 1.25rem var(--display); }
 
 /* Result */
-.result { background: var(--blue); color: var(--navy); }
-.result.lost { background: var(--panel); color: var(--cream); }
-.result .wrap { padding-block: 40px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 28px 48px; }
+.result .wrap { padding-block: 28px 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 28px 48px; }
 .result p { margin-top: 10px; max-width: 48ch; }
 .delta { font: 700 clamp(4rem, 13vw, 7rem)/.85 var(--display); font-variant-numeric: tabular-nums; }
 .delta + p { font-family: var(--display); }
@@ -161,7 +158,7 @@ dialog .row { display: flex; flex-wrap: wrap; gap: 12px; }
   header .wrap { gap: 10px; }
   .modes { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 20px; }
   .mode { min-height: 116px; padding: 20px; }
-  .profile .wrap { padding-block: 24px 28px; }
+  .profile .wrap { padding-block: 16px 8px; }
   .recent li { grid-template-columns: 3.2rem 1fr auto 2.8rem; gap: 8px; }
   .settings .field { max-width: none; flex-basis: 130px; }
   .settings .tally { margin-left: 0; flex-basis: 100%; }

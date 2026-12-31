@@ -382,7 +382,7 @@ function renderOver() {
         : won ? `You solved ${o.solved} and ${o.opponent} solved ${o.opponentSolved}${tied ? ', but you got there first' : ''}.`
           : 'Neither of you solved a problem.';
   screen(
-    h(won ? 'section.result' : 'section.result.lost', null, h('.wrap', null,
+    h('section.result', null, h('.wrap', null,
       h('div', null, h('h1', { tabindex: -1 }, won ? `You beat ${o.opponent}` : o.score ? `You drew with ${o.opponent}` : `${o.opponent} won`), h('p', null, why)),
       h('div', null, h('.delta', { 'aria-label': `Rating change ${o.delta}` }, change(o.delta)),
         h('p', null, `Elo ${o.before} to ${o.rating}`), h('p', null, `Match ${change(o.matchPart)}, problems ${change(o.problemPart)}`)))),
